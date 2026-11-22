@@ -1,0 +1,19 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Start BayesWorld server",
+            "type": "shell",
+            "command": "javac -d bin *.java && java -cp bin BayesWorld mundo_15_15.txt 0.8 0.9 unknown",
+            "options": {
+                "cwd": "${workspaceFolder}/Server"
+            },
+            "isBackground": true,
+            "presentation": {
+                "panel": "dedicated",
+                "reveal": "always"
+            },
+            "problemMatcher": []
+        }
+    ]
+}

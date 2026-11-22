@@ -1,0 +1,5 @@
+{
+    "java.project.sourcePaths": ["Robot"],
+    "java.project.outputPath": "Robot/bin",
+    "java.debug.settings.onBuildFailureProceed": true
+}

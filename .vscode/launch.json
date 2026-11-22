@@ -1,0 +1,33 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Attach to theRobot",
+            "request": "attach",
+            "hostName": "localhost",
+            "port": 5005,
+            "sourcePaths": ["${workspaceFolder}/Robot"]
+        },
+        {
+            "type": "java",
+            "name": "Debug theRobot (manual)",
+            "request": "launch",
+            "mainClass": "theRobot",
+            "args": ["manual", "250"],
+            "cwd": "${workspaceFolder}/Robot",
+            "console": "integratedTerminal",
+            "stopOnEntry": false
+        },
+        {
+            "type": "java",
+            "name": "Debug theRobot (automatic)",
+            "request": "launch",
+            "mainClass": "theRobot",
+            "args": ["automatic", "250"],
+            "cwd": "${workspaceFolder}/Robot",
+            "console": "integratedTerminal",
+            "stopOnEntry": false
+        }
+    ]
+}
