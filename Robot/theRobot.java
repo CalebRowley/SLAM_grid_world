@@ -273,7 +273,11 @@ public class theRobot extends JFrame {
     
     // store your computed value of being in each state (x, y)
     double[][] Vs;
+    double[][] R;
     boolean changeMoreThanEps = false;
+    double GAMMA = 0.99;
+    double EPSILON = 0.1;
+    double[] prev_moves = new double[5];
     
     public theRobot(String _manual, int _decisionDelay) {
         // initialize variables as specified from the command-line
@@ -553,26 +557,88 @@ public class theRobot extends JFrame {
         }
 
     }
-
-
-
     
     // This is the function to implement to make the robot move using your AI;
     // (FILTERING ASSIGNMENT): You do NOT need to write this function yet; it can remain as is
     int automaticAction() {
+        double[] scores = new double[5];
+        for (int x = 0; x < probs.length; x++) {
+            for (int y = 0; y < probs[x].length; y++) {
+                if (probs[x][y] != 0) {
+                    double[] expectedValues = getExpectedValues(x, y);
+                    scores[0] += probs[x][y] * expectedValues[0];
+                    scores[1] += probs[x][y] * expectedValues[1];
+                    scores[3] += probs[x][y] * expectedValues[2];
+                    scores[2] += probs[x][y] * expectedValues[3];
+                    scores[4] += probs[x][y] * expectedValues[4];
+                }
+            }
+        }
+
+        int max_action = 0;
+        double max_score = Double.NEGATIVE_INFINITY;
+        for (int i = 0; i < scores.length; i++) {
+            if (scores[i] > max_score) {
+                max_action = i;
+                max_score = scores[i];
+            }
+        }
+        boolean shouldChooseRandom = true;
+        for (int i = 0; i < prev_moves.length; i++) {
+            if (Math.abs(max_score - prev_moves[i]) > 5)
+                shouldChooseRandom = false;
+        }
+        for (int i = 0; i < prev_moves.length - 1; i++) {
+            prev_moves[i] = prev_moves[i+1];
+        }
+        prev_moves[4] = max_score;
+
+        if (shouldChooseRandom) {
+            Random r = new Random();
+            max_action = r.nextInt(4);
+        }
         
+            
+        return max_action;
+    }
 
+    double[] getExpectedValues(int x, int y) {
+        double[] expectedValues = new double[5];
 
-        return STAY;  // default action for now
+        double stayVal = Vs[x][y];
+        int[] availableMoves = getAvailableActions(y, x);
+        if (availableMoves[0] == 1)
+            expectedValues[0] = Vs[x][y-1];
+        else 
+            expectedValues[0] = stayVal;
+        
+        if (availableMoves[1] == 1)
+            expectedValues[1] = Vs[x][y+1];
+        else
+            expectedValues[1] = stayVal;
+
+        if (availableMoves[2] == 1)
+            expectedValues[2] = Vs[x-1][y];
+        else 
+            expectedValues[2] = stayVal;
+
+        if (availableMoves[3] == 1)
+            expectedValues[3] = Vs[x+1][y];
+        else 
+            expectedValues[3] = stayVal;
+        
+        expectedValues[4] = stayVal;
+        return expectedValues;
     }
 
     void valueIteration() {
+        R = createInitialReward();
         Vs = createInitialReward();
         int goalX = 0;
         int goalY = 0;
         for (int y = 0; y < mundo.height; y++) {
             for (int x = 0; x < mundo.width; x++) {
-                if (mundo.grid[y][x] == 3) {
+                if (mundo.grid[x][y] == 0) {
                     goalX = x;
                     goalY = y;
                     break;
@@ -582,62 +648,130 @@ public class theRobot extends JFrame {
         changeMoreThanEps = true;
         while (changeMoreThanEps) {
             changeMoreThanEps = false;
-            int[][] visited = new int[mundo.height][mundo.width];
-            iterateOnVals(goalY, goalX, 0.99, 0.1, visited);
+            int[][] visited = new int[mundo.width][mundo.height];
+            iterateOnVals(goalY, goalX, GAMMA, EPSILON, visited);
         }
     }
 
     double iterateOnVals(int y, int x, double gamma, double eps, int[][] visited) {
-        if (visited[y][x]==1) {
-            return Vs[y][x];
+        if (visited[x][y]==1) {
+            return Vs[x][y];
         }
+        if (mundo.grid[x][y] != 0) {
+            return Vs[x][y];
+        }
+        visited[x][y] = 1;
         int[] availableActions = getAvailableActions(y, x);
         double max_val = Double.NEGATIVE_INFINITY;
+        double stayExpectedVal = getExpectedValue(x, y, STAY, gamma, eps, visited);
         if (availableActions[0] == 1) {
-            double up_val = iterateOnVals(y-1, x, gamma, eps, visited);
-            if (up_val > max_val) {
-                max_val = up_val;
+            double upExpectedVal = getExpectedValue(x, y, NORTH, gamma, eps, visited);
+            if (upExpectedVal > max_val) {
+                max_val = upExpectedVal;
             }
+        }
+        else {
+            if (max_val < stayExpectedVal)
+                max_val = stayExpectedVal;
         }
         if (availableActions[1] == 1) {
-            double down_val = iterateOnVals(y+1, x, gamma, eps, visited);
-            if (down_val > max_val) {
-                max_val = down_val;
+            double downExpectedVal = getExpectedValue(x, y, SOUTH, gamma, eps, visited);
+            if (downExpectedVal > max_val) {
+                max_val = downExpectedVal;
             }
+        }
+        else {
+            if (max_val < stayExpectedVal)
+                max_val = stayExpectedVal;
         }
         if (availableActions[2] == 1) {
-            double left_val = iterateOnVals(y, x-1, gamma, eps, visited);
-            if (left_val > max_val) {
-                max_val = left_val;
+            double leftExpectedVal = getExpectedValue(x, y, WEST, gamma, eps, visited);
+            if (leftExpectedVal > max_val) {
+                max_val = leftExpectedVal;
             }
+        }
+        else {
+            if (max_val < stayExpectedVal)
+                max_val = stayExpectedVal;
         }
         if (availableActions[3] == 1) {
-            double right_val = iterateOnVals(y, x+1, gamma, eps, visited);
-            if (right_val > max_val) {
-                max_val = right_val;
+            double rightExpectedVal = getExpectedValue(x, y, EAST, gamma, eps, visited);
+            if (rightExpectedVal > max_val) {
+                max_val = rightExpectedVal;
             }
         }
-        visited[y][x] = 1;
-        if (Math.abs(Vs[y][x] - max_val) > eps) {
+        else {
+            if (max_val < stayExpectedVal)
+                max_val = stayExpectedVal;
+        }
+
+        
+        double resulting_reward = R[x][y] + (gamma * max_val);
+
+        // Convergence Check
+        if (Math.abs(Vs[x][y] - resulting_reward) > eps) {
             changeMoreThanEps = true;
         }
-        Vs[y][x] = max_val;
-        return gamma * max_val;
 
+        Vs[x][y] = resulting_reward;
+        return resulting_reward;
+    }
+
+    double getExpectedValue(int x, int y, int chosen_direction, double gamma, double eps, int[][] visited) {
+        double expectedValue = 0.0;
+        double upProb = (1-moveProb)/4;
+        double downProb = (1-moveProb)/4;
+        double leftProb = (1-moveProb)/4;
+        double rightProb = (1-moveProb)/4;
+        double stayProb = (1-moveProb)/4;
+
+        if (chosen_direction == NORTH)
+            upProb = moveProb;
+        if (chosen_direction == SOUTH)
+            downProb = moveProb;
+        if (chosen_direction == WEST)
+            leftProb = moveProb;
+        if (chosen_direction == EAST)
+            rightProb = moveProb;
+        if (chosen_direction == STAY)
+            stayProb = moveProb;
+
+        double stayVal = iterateOnVals(y, x, gamma, eps, visited);
+        int[] availableMoves = getAvailableActions(y, x);
+        if (availableMoves[0] == 1)
+            expectedValue += upProb * iterateOnVals(y-1, x, gamma, eps, visited);
+        else 
+            expectedValue += upProb * stayVal;
+        if (availableMoves[1] == 1)
+            expectedValue += downProb * iterateOnVals(y+1, x, gamma, eps, visited);
+        else
+            expectedValue += downProb * stayVal;
+
+        if (availableMoves[2] == 1)
+            expectedValue += leftProb * iterateOnVals(y, x-1, gamma, eps, visited);
+        else 
+             expectedValue += leftProb * stayVal;
+        if (availableMoves[3] == 1)
+            expectedValue += rightProb * iterateOnVals(y, x+1, gamma, eps, visited);
+        else 
+             expectedValue += rightProb * stayVal;
+        
+        expectedValue += stayProb * stayVal;
+        return expectedValue;
     }
 
     int[] getAvailableActions(int y, int x) {
         int[] availableActions = new int[4];
-        if (mundo.grid[y-1][x] != 1) {
+        if (mundo.grid[x][y-1] != 1) {
             availableActions[0] = 1;
         }
-        if (mundo.grid[y+1][x] != 1) {
+        if (mundo.grid[x][y+1] != 1) {
             availableActions[1] = 1;
         }
-        if (mundo.grid[y][x-1] != 1) {
+        if (mundo.grid[x-1][y] != 1) {
             availableActions[2] = 1;
         }
-        if (mundo.grid[y][x+1] != 1) {
+        if (mundo.grid[x+1][y] != 1) {
             availableActions[3] = 1;
         }
         return availableActions;
@@ -647,17 +781,14 @@ public class theRobot extends JFrame {
         double[][] initialReward = new double[mundo.width][mundo.height];
         for (int y = 0; y < mundo.height; y++) {
             for (int x = 0; x < mundo.width; x++) {
-                if (mundo.grid[y][x] == 0) {
-                    initialReward[y][x] = -1;
+                if (mundo.grid[x][y] == 0) {
+                    initialReward[x][y] = -1;
                 }
-                else if (mundo.grid[y][x] == 1) {
-                    initialReward[y][x] = -1;
+                else if (mundo.grid[x][y] == 2) {
+                    initialReward[x][y] = -67;
                 }
-                else if (mundo.grid[y][x] == 2) {
-                    initialReward[y][x] = -100;
-                }
-                else if (mundo.grid[y][x] == 3) {
-                    initialReward[y][x] = 67;
+                else if (mundo.grid[x][y] == 3) {
+                    initialReward[x][y] = 1000;
                 }
             }
         }
